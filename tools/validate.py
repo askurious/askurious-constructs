@@ -41,10 +41,12 @@ def _schema_errors(validator, data, where, report):
 
 
 def check_construct(folder: Path, report: Report, ctx: dict) -> dict | None:
+    """The rules for one construct, in the order of the module text: schema, key and id, licence, languages, German
+    and English, item codes, tags, sources, family and versions. None when it cannot be read or breaks its schema."""
     where = f"{folder.parent.name}/{folder.name}"
     try:
         construct, wordings = common.load_construct(folder)
-    except Exception as exc:  # unreadable YAML
+    except Exception as exc:  # noqa: BLE001 - unreadable YAML of any kind is one error of the catalogue
         report.error(where, f"cannot read: {exc}")
         return None
     before = len(report.errors)
@@ -53,38 +55,50 @@ def check_construct(folder: Path, report: Report, ctx: dict) -> dict | None:
         _schema_errors(ctx["wording_schema"], w, f"{where}/wording/{lang}.yaml", report)
     if len(report.errors) > before:
         return None  # the rules below expect the shape the schema guarantees
+    for check in (_check_identity, _check_licence, _check_languages, _check_texts, _check_items, _check_metadata):
+        check(folder, where, construct, wordings, report, ctx)
+    return {"construct": construct, "wordings": wordings}
 
+
+def _check_identity(folder, where, construct, wordings, report, ctx):
+    """Folder name = key, id = ask:<key>."""
     key = construct["key"]
     if folder.name != key and folder.parent.name == common.CONSTRUCTS:
         report.error(where, f"folder name must be the key {key!r}")
     if construct["id"] != f"ask:{key}":
         report.error(where, f"id must be ask:{key}")
 
-    # licence
+
+def _check_licence(folder, where, construct, wordings, report, ctx):
+    """The licence key from schema/vocab/licences.yaml; distributable: false and a wording/ folder exclude each
+    other, and the wordings are overlay or repo accordingly."""
     lic = construct["licence"]
     known = ctx["licences"].get(lic["wording"])
     if known is None:
         report.error(where, f"licence {lic['wording']!r} is not in schema/vocab/licences.yaml")
     elif bool(known["distributable"]) != bool(lic["distributable"]):
         report.error(where, f"distributable must be {known['distributable']} for {lic['wording']}")
-    has_dir = (folder / "wording").exists()
     langs = construct["languages"]
     if not lic["distributable"]:
-        if has_dir:
+        if (folder / "wording").exists():
             report.error(where, "distributable: false - no wording/ folder allowed")
         for lang, info in langs.items():
             if info["wording"] != "overlay":
                 report.error(where, f"languages.{lang}: wording must be overlay (licence not distributable)")
-    else:
-        for lang, info in langs.items():
-            if info["wording"] != "repo":
-                report.error(where, f"languages.{lang}: wording must be repo (distributable licence)")
-            if lang not in wordings:
-                report.error(where, f"wording/{lang}.yaml is missing")
-        for lang in wordings:
-            if lang not in langs:
-                report.error(where, f"wording/{lang}.yaml has no entry under languages")
+        return
     for lang, info in langs.items():
+        if info["wording"] != "repo":
+            report.error(where, f"languages.{lang}: wording must be repo (distributable licence)")
+        if lang not in wordings:
+            report.error(where, f"wording/{lang}.yaml is missing")
+    for lang in wordings:
+        if lang not in langs:
+            report.error(where, f"wording/{lang}.yaml has no entry under languages")
+
+
+def _check_languages(folder, where, construct, wordings, report, ctx):
+    """Every language from schema/vocab/languages.yaml, with the sha256 of its wording."""
+    for lang, info in construct["languages"].items():
         if lang not in ctx["languages"]:
             report.error(where, f"language {lang!r} is not in schema/vocab/languages.yaml")
         if info["wording"] == "overlay" and not info.get("sha256"):
@@ -93,7 +107,9 @@ def check_construct(folder: Path, report: Report, ctx: dict) -> dict | None:
             if info["sha256"] != hashing.wording_hash(wordings[lang]):
                 report.error(where, f"languages.{lang}: sha256 does not match wording/{lang}.yaml")
 
-    # German and English
+
+def _check_texts(folder, where, construct, wordings, report, ctx):
+    """Name, short, description (and the other texts, if given) in German and English."""
     for field in common.text_fields():
         value = construct[field]
         if field in ("name", "short", "description") and not (value.get("de") and value.get("en")):
@@ -101,27 +117,35 @@ def check_construct(folder: Path, report: Report, ctx: dict) -> dict | None:
         elif bool(value.get("de")) != bool(value.get("en")):
             report.error(where, f"{field}: give it in German and English (or leave both empty)")
 
-    # item codes
+
+def _check_items(folder, where, construct, wordings, report, ctx):
+    """Unique item and option codes; each wording file names exactly those of the structure."""
     codes = common.item_codes(construct["structure"])
     for group, values in codes.items():
         if len(set(values)) != len(values):
             report.error(where, f"structure: {group} codes are not unique")
     for lang, w in wordings.items():
-        for group, values in codes.items():
-            named = list((w.get(group) or {}).keys())
-            if set(named) != set(values):
-                missing, extra = sorted(set(values) - set(named)), sorted(set(named) - set(values))
-                report.error(where, f"wording/{lang}.yaml {group}: missing {missing}, unknown {extra}")
-        if construct["structure"]["type"] == "semantic":
-            for code, pair in (w.get("items") or {}).items():
-                if not isinstance(pair, dict):
-                    report.error(where, f"wording/{lang}.yaml items.{code}: needs left and right")
-        elif any(isinstance(v, dict) for v in (w.get("items") or {}).values()):
-            report.error(where, f"wording/{lang}.yaml: left/right only for a semantic differential")
-        if w.get("for") and not str(w["for"]).startswith(construct["id"] + "@"):
-            report.error(where, f"wording/{lang}.yaml: 'for' must name {construct['id']}@<version>")
+        _check_wording(where, construct, codes, lang, w, report)
 
-    # tags, sources, family, versions
+
+def _check_wording(where, construct, codes, lang, w, report):
+    for group, values in codes.items():
+        named = list((w.get(group) or {}).keys())
+        if set(named) != set(values):
+            missing, extra = sorted(set(values) - set(named)), sorted(set(named) - set(values))
+            report.error(where, f"wording/{lang}.yaml {group}: missing {missing}, unknown {extra}")
+    if construct["structure"]["type"] == "semantic":
+        for code, pair in (w.get("items") or {}).items():
+            if not isinstance(pair, dict):
+                report.error(where, f"wording/{lang}.yaml items.{code}: needs left and right")
+    elif any(isinstance(v, dict) for v in (w.get("items") or {}).values()):
+        report.error(where, f"wording/{lang}.yaml: left/right only for a semantic differential")
+    if w.get("for") and not str(w["for"]).startswith(construct["id"] + "@"):
+        report.error(where, f"wording/{lang}.yaml: 'for' must name {construct['id']}@<version>")
+
+
+def _check_metadata(folder, where, construct, wordings, report, ctx):
+    """Tags from schema/vocab/facets.yaml, DOIs of the sources, the family, the current version first."""
     for facet, names in construct["tags"].items():
         if facet not in ctx["facets"]:
             report.error(where, f"tags: unknown facet {facet!r}")
@@ -135,7 +159,6 @@ def check_construct(folder: Path, report: Report, ctx: dict) -> dict | None:
         report.error(where, f"family {construct['family']!r} has no file in families/")
     if construct["versions"][0]["version"] != construct["version"]:
         report.error(where, "versions: the first entry must be the current version")
-    return {"construct": construct, "wordings": wordings}
 
 
 def check_families(root: Path, report: Report, ctx: dict) -> dict[str, dict]:

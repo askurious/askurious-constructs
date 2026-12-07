@@ -34,7 +34,8 @@ dieses Repositorys ab.
 Jedes Konstrukt hat die Version `HAUPT.NEBEN`: Ändert sich die Struktur (Items, Stufen, Codes, Polung), steigt
 die Hauptnummer; ändert sich nur der Wortlaut, die Nebennummer. Die Prüfung im Pull Request erzwingt das. Ein
 Konstrukt wird nie gelöscht, sondern mit `status: retired` zurückgezogen. Releases heißen `JJJJ.MM.N` und
-liefern `manifest.json` mit Signatur (`manifest.json.sig`, minisign).
+liefern `manifest.json` mit zwei Signaturen (`manifest.json.sig`, minisign, und seit 2026.12.1 `manifest.json.mldsa`,
+ML-DSA-65).
 
 ### Signatur prüfen
 
@@ -49,9 +50,9 @@ minisign -Vm manifest.json -x manifest.json.sig -P RWTmTdBaVg2Ij3LgzDuGpbt4rr61X
 Der geheime Schlüssel liegt nur als Secret des Repositorys (`MANIFEST_SIGNING_KEY`, Passwort in
 `MANIFEST_SIGNING_PASSWORD`) und offline bei Ralf Philipsen.
 
-Daneben trägt ein Release eine Post-Quanten-Signatur mit ML-DSA-65 (`manifest.json.mldsa`), sobald der öffentliche
-Schlüssel `mldsa.pub` im Wurzelordner liegt. Askurious übernimmt ein Release dann nur, wenn beide Signaturen
-stimmen. Prüfen: `python tools/mldsa.py verify mldsa.pub manifest.json`. Der geheime Schlüssel liegt verschlüsselt
+Daneben trägt jedes Release seit 2026.12.1 eine Post-Quanten-Signatur mit ML-DSA-65 (`manifest.json.mldsa`); der
+öffentliche Schlüssel liegt als `mldsa.pub` im Wurzelordner, und Askurious trägt ihn ebenfalls im Code. Askurious
+übernimmt ein Release nur, wenn beide Signaturen stimmen. Prüfen: `python tools/mldsa.py verify mldsa.pub manifest.json`. Der geheime Schlüssel liegt verschlüsselt
 als Secret (`MLDSA_SIGNING_KEY`, Passwort in `MLDSA_SIGNING_PASSWORD`) und offline bei Ralf Philipsen.
 
 ### Nutzen
@@ -59,7 +60,7 @@ als Secret (`MLDSA_SIGNING_KEY`, Passwort in `MLDSA_SIGNING_PASSWORD`) und offli
 ```bash
 pip install -r requirements.txt
 python tools/validate.py                 # alles prüfen
-python tools/build.py --release 2026.11.0   # dist/manifest.json bauen
+python tools/build.py --release 2026.12.1   # dist/manifest.json bauen
 python tools/hash.py constructs/kamb     # Hashes eines Konstrukts
 python tools/new.py likert-offen meinkey # neues Konstrukt aus einer Vorlage
 ```
@@ -115,7 +116,8 @@ repository.
 Each construct has the version `MAJOR.MINOR`: when the structure changes (items, points, codes, polarity), the
 major number goes up; when only the wording changes, the minor number. The pull request check enforces this. A
 construct is never deleted but withdrawn with `status: retired`. Releases are named `YYYY.MM.N` and ship
-`manifest.json` with a signature (`manifest.json.sig`, minisign).
+`manifest.json` with two signatures (`manifest.json.sig`, minisign, and since 2026.12.1 `manifest.json.mldsa`,
+ML-DSA-65).
 
 ### Checking the signature
 
@@ -130,8 +132,9 @@ minisign -Vm manifest.json -x manifest.json.sig -P RWTmTdBaVg2Ij3LgzDuGpbt4rr61X
 The secret key exists only as a secret of the repository (`MANIFEST_SIGNING_KEY`, password in
 `MANIFEST_SIGNING_PASSWORD`) and offline with Ralf Philipsen.
 
-Beside it, a release carries a post-quantum signature with ML-DSA-65 (`manifest.json.mldsa`) once the public key
-`mldsa.pub` is in the root folder. Askurious then takes a release only when both signatures hold. Check:
+Beside it, every release since 2026.12.1 carries a post-quantum signature with ML-DSA-65 (`manifest.json.mldsa`);
+the public key is `mldsa.pub` in the root folder, and Askurious carries it in its code too. Askurious takes a release
+only when both signatures hold. Check:
 `python tools/mldsa.py verify mldsa.pub manifest.json`. The secret key exists encrypted as a secret
 (`MLDSA_SIGNING_KEY`, password in `MLDSA_SIGNING_PASSWORD`) and offline with Ralf Philipsen.
 
@@ -140,7 +143,7 @@ Beside it, a release carries a post-quantum signature with ML-DSA-65 (`manifest.
 ```bash
 pip install -r requirements.txt
 python tools/validate.py                    # check everything
-python tools/build.py --release 2026.11.0   # build dist/manifest.json
+python tools/build.py --release 2026.12.1   # build dist/manifest.json
 python tools/hash.py constructs/kamb        # hashes of a construct
 python tools/new.py likert-offen mykey      # new construct from a template
 ```

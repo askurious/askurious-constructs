@@ -12,8 +12,8 @@ Please give us reasonable time to fix the issue before you make it public.
 
 ## Scope
 
-- The release signature: a manifest that verifies against `minisign.pub` but was not built by the release workflow,
-  or any sign that the signing key is exposed.
+- The release signatures: a manifest that verifies against `minisign.pub` or `mldsa.pub` but was not built by the
+  release workflow, or any sign that a signing key is exposed.
 - The tools in `tools/` and the workflows in `.github/workflows/`.
 - Licensed wording that ended up in this repository (it must never be here; see CONTRIBUTING.md). Report it the
   same private way, so we can remove it before it spreads.

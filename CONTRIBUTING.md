@@ -32,7 +32,8 @@ unter `constructs/`.
 ### Releases
 
 Ein Release entsteht durch einen Tag `JJJJ.MM.N` (nur Code Owners). Der Lauf baut `manifest.json` und signiert es
-mit minisign; den öffentlichen Schlüssel `minisign.pub` im Wurzelordner bitte nur mit einem eigenen PR der Code
+mit minisign (und mit ML-DSA-65, sobald `mldsa.pub` da ist); die öffentlichen Schlüssel `minisign.pub` und
+`mldsa.pub` im Wurzelordner bitte nur mit einem eigenen PR der Code
 Owners ändern, weil jede Askurious-Instanz ihm vertraut.
 
 ### Rechte
@@ -84,7 +85,8 @@ Thank you for extending the catalogue. A pull request (PR) concerns exactly one 
 ### Releases
 
 A release comes from a tag `YYYY.MM.N` (code owners only). The run builds `manifest.json` and signs it with
-minisign; change the public key `minisign.pub` in the root folder only in a pull request of its own by the code
+minisign (and with ML-DSA-65 once `mldsa.pub` is there); change the public keys `minisign.pub` and `mldsa.pub` in
+the root folder only in a pull request of its own by the code
 owners, because every Askurious instance trusts it.
 
 ### Rights

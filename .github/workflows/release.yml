@@ -9,6 +9,13 @@ name: release
 # MANIFEST_SIGNING_PASSWORD = ihr Passwort. Der öffentliche Schlüssel liegt als minisign.pub im Repository.
 # Secrets: MANIFEST_SIGNING_KEY = content of the secret minisign key file (minisign -G),
 # MANIFEST_SIGNING_PASSWORD = its password. The public key is minisign.pub in this repository.
+#
+# Post-Quanten-Signatur (ML-DSA-65, tools/mldsa.py) daneben, sobald mldsa.pub im Repository liegt:
+# MLDSA_SIGNING_KEY = Inhalt der verschlüsselten Schlüsseldatei (tools/mldsa.py keygen), MLDSA_SIGNING_PASSWORD = ihr
+# Passwort; das Release trägt dann auch manifest.json.mldsa. Ohne mldsa.pub bleibt es bei minisign.
+# Post-quantum signature (ML-DSA-65, tools/mldsa.py) beside it, once mldsa.pub is in the repository:
+# MLDSA_SIGNING_KEY = content of the encrypted key file (tools/mldsa.py keygen), MLDSA_SIGNING_PASSWORD = its
+# password; the release then carries manifest.json.mldsa too. Without mldsa.pub it stays with minisign.
 
 on:
   push:
@@ -63,9 +70,29 @@ jobs:
           printf '%s\n' "$MANIFEST_SIGNING_PASSWORD" | minisign -S -s "$RUNNER_TEMP/minisign.key" \
             -m dist/manifest.json -x dist/manifest.json.sig -t "askurious-constructs ${{ github.ref_name }}"
           minisign -V -p minisign.pub -m dist/manifest.json -x dist/manifest.json.sig
+      - name: Sign manifest (post-quantum)
+        if: hashFiles('mldsa.pub') != ''
+        env:
+          MLDSA_SIGNING_KEY: ${{ secrets.MLDSA_SIGNING_KEY }}
+          MLDSA_SIGNING_PASSWORD: ${{ secrets.MLDSA_SIGNING_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$MLDSA_SIGNING_KEY" ] || missing="$missing MLDSA_SIGNING_KEY"
+          [ -n "$MLDSA_SIGNING_PASSWORD" ] || missing="$missing MLDSA_SIGNING_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Secret fehlt / missing:$missing. Release nicht signiert, abgebrochen / not signed, stopped."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$MLDSA_SIGNING_KEY" > "$RUNNER_TEMP/mldsa.key"
+          trap 'rm -f "$RUNNER_TEMP/mldsa.key"' EXIT
+          python tools/mldsa.py sign "$RUNNER_TEMP/mldsa.key" dist/manifest.json
+          python tools/mldsa.py verify mldsa.pub dist/manifest.json
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/manifest.json dist/manifest.json.sig \
+          files="dist/manifest.json dist/manifest.json.sig"
+          [ ! -f dist/manifest.json.mldsa ] || files="$files dist/manifest.json.mldsa"
+          gh release create "${{ github.ref_name }}" $files \
             --title "${{ github.ref_name }}" --notes-file <(python tools/build.py --notes "${{ github.ref_name }}")

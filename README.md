@@ -49,6 +49,11 @@ minisign -Vm manifest.json -x manifest.json.sig -P RWTmTdBaVg2Ij3LgzDuGpbt4rr61X
 Der geheime Schlüssel liegt nur als Secret des Repositorys (`MANIFEST_SIGNING_KEY`, Passwort in
 `MANIFEST_SIGNING_PASSWORD`) und offline bei Ralf Philipsen.
 
+Daneben trägt ein Release eine Post-Quanten-Signatur mit ML-DSA-65 (`manifest.json.mldsa`), sobald der öffentliche
+Schlüssel `mldsa.pub` im Wurzelordner liegt. Askurious übernimmt ein Release dann nur, wenn beide Signaturen
+stimmen. Prüfen: `python tools/mldsa.py verify mldsa.pub manifest.json`. Der geheime Schlüssel liegt verschlüsselt
+als Secret (`MLDSA_SIGNING_KEY`, Passwort in `MLDSA_SIGNING_PASSWORD`) und offline bei Ralf Philipsen.
+
 ### Nutzen
 
 ```bash
@@ -124,6 +129,11 @@ minisign -Vm manifest.json -x manifest.json.sig -P RWTmTdBaVg2Ij3LgzDuGpbt4rr61X
 
 The secret key exists only as a secret of the repository (`MANIFEST_SIGNING_KEY`, password in
 `MANIFEST_SIGNING_PASSWORD`) and offline with Ralf Philipsen.
+
+Beside it, a release carries a post-quantum signature with ML-DSA-65 (`manifest.json.mldsa`) once the public key
+`mldsa.pub` is in the root folder. Askurious then takes a release only when both signatures hold. Check:
+`python tools/mldsa.py verify mldsa.pub manifest.json`. The secret key exists encrypted as a secret
+(`MLDSA_SIGNING_KEY`, password in `MLDSA_SIGNING_PASSWORD`) and offline with Ralf Philipsen.
 
 ### Use
 

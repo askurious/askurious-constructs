@@ -1,5 +1,5 @@
 cryptography==51.0.1
 jsonschema==4.26.0
 pytest==9.2.0
-PyYAML==6.0.4
+PyYAML==6.0.5
 reuse[charset-normalizer]==6.3.0
